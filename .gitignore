@@ -1,0 +1,4 @@
+pack/
+test-build/
+*.zip
+*.bak*
