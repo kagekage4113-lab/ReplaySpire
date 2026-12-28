@@ -101,6 +101,7 @@ public static class Practice
             storage.SetFtuesEnabled(false);
             CopySettings(realSaves, storage);
             storage.PrefsSave.UploadData = false;
+            UnlockAll(storage);
             int turn = StartTurn;
             // 途中のターンから始める時は、記録の操作列を持つ本物のリプレイを使う(戦闘の頭から早送りする)
             var movie = turn > 1 ? Library.ReadMovie(Path.Combine(Library.Folder, Selected)) : null;
@@ -155,6 +156,18 @@ public static class Practice
             Quiet.SetMute(false);
             LibraryScreen.PracticeError(e.Message);
         }
+    }
+
+    // 12/27: 練習用の一時セーブは空なので、断章・図鑑(カード・レリック・ポーション・敵)が全部0になっていた。ゲームの開発用コマンド unlock all で全部解放にする。
+    // 一時セーブはメモリの中だけ(MockGodotFileIo)で、窓を閉じると消える。本物のセーブが相手の時は絶対に実行しない。
+    // 戦闘中に出るカードなどの範囲は、記録に入っている解放状態(players[].unlock_state)で決まるので、ここでは変わらない
+    static void UnlockAll(SaveManager storage)
+    {
+        try {
+            if (!IsChild || !ReferenceEquals(SaveManager.Instance, storage)) { Log("setup: unlock skipped"); return; }
+            var result = new MegaCrit.Sts2.Core.DevConsole.ConsoleCommands.UnlockConsoleCmd().Process(null, new[] { "all" });
+            Log("setup: unlock " + result.success + " epochs=" + storage.Progress.Epochs.Count + " cards=" + storage.Progress.DiscoveredCards.Count + " relics=" + storage.Progress.DiscoveredRelics.Count);
+        } catch (Exception e) { Log("setup: unlock failed " + (e.InnerException ?? e).Message); }
     }
 
     // 本物のオプション(高速モード・音量など)を、練習用の一時セーブへ項目ごとに写す。書き込めない項目は黙って飛ばす

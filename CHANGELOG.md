@@ -1,0 +1,14 @@
+# Changelog / 変更の記録
+
+## 1.0.2 (2026-12-28)
+- Now shown as **ReplaySpire** (it was "Spire Replay"). The mod ID and folder name stay `SpireReplay`.
+- 表示名を **ReplaySpire** にそろえました。MOD ID とフォルダの名前は `SpireReplay` のままです。
+- Practice: the temporary save now starts with everything unlocked. Epochs and the compendium used to be empty. Your real save is still not touched.
+- 練習の一時セーブを、最初から全部解放された状態にしました（断章・図鑑が0になっていました）。本番のセーブには、これまで通り触れません。
+
+## 1.0.1 (2026-12-11)
+- Fixed an error in the Replay Viewer when the game had already released an icon it was using.
+- リプレイビューアで、ゲームが片づけた画像を使おうとしてエラーになる不具合を直しました。
+
+## 1.0.0 (2026-12-07)
+- First release. / 最初の公開版。

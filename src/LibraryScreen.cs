@@ -145,7 +145,9 @@ internal static class LibraryScreen
     static readonly Dictionary<string, Texture2D> texCache = new();
     static Texture2D Tex(string res)
     {
-        if (texCache.TryGetValue(res, out var t)) return t;
+        // 12/11: ゲームが使わなくなった画像を解放すると、覚えておいた画像が壊れる(ObjectDisposedException)。生きているか確かめてから使い、壊れていたら読み直す。
+        if (texCache.TryGetValue(res, out var t) && (t == null || GodotObject.IsInstanceValid(t))) return t;
+        t = null;
         try { if (ResourceLoader.Exists(res)) t = GD.Load<Texture2D>(res); } catch { t = null; }
         texCache[res] = t; return t;
     }
@@ -422,7 +424,7 @@ internal static class LibraryScreen
                 string id = ch;
                 var tex = Tex($"res://images/ui/top_panel/character_icon_{id.ToLowerInvariant()}.png");
                 var b = Button(tex == null ? CharName(id) : "", () => { charFilter = id; Refresh(null); });
-                if (tex != null) { b.Icon = tex; b.ExpandIcon = true; b.CustomMinimumSize = new Vector2(48, 44); }
+                if (tex != null) { try { b.Icon = tex; b.ExpandIcon = true; b.CustomMinimumSize = new Vector2(48, 44); } catch { b.Text = CharName(id); } }
                 b.TooltipText = CharName(id); b.Disabled = charFilter == id; filterRow.AddChild(b);
             }
         }

@@ -1,9 +1,9 @@
-# Spire Replay
+# ReplaySpire
 
 **Record your Slay the Spire 2 fights, then replay and practice them from any floor and any turn.**
 
-> Mod ID / Steam Workshop name: **SpireReplay** (this repository is called `ReplaySpire`).
-> Built for Slay the Spire 2 v0.114.0. Solo runs only.
+> Mod ID and folder name: **SpireReplay** (unchanged, so updates simply replace the old version).
+> Built for Slay the Spire 2 v0.115.0. Solo runs only.
 
 [日本語の説明は下にあります / Japanese below](#日本語)
 
@@ -18,12 +18,16 @@
 - **Retry menu:** restart from the same turn, or from turn 1 (same order or reshuffled).
 - Recordings can be exported and imported to share them.
 
+## Works with ReviewSpire
+
+[ReviewSpire](https://github.com/kagekage4113-lab/ReviewSpire) (Japanese only for now) reviews each finished run with an AI. With both installed, you can jump from a reviewed turn straight into practice. Its `AllInOne` download already contains this mod, so do not install both copies.
+
 ## Install
 
 **Steam Workshop (easiest):** subscribe to *Spire Replay* (link: see the Releases page / the Workshop page once approved).
 
 **Manual (from this repository):**
-1. Download `SpireReplay-v1.0.0.zip` from the [Releases](../../releases) page and check its SHA256 (shown in the release notes).
+1. Download `ReplaySpire-v1.0.2.zip` from the [Releases](../../releases) page and check its SHA256 (shown in the release notes).
 2. Unzip it. You get a folder named `SpireReplay`.
 3. Put that whole folder into the `mods` folder next to the game executable, for example
    `C:\Program Files (x86)\Steam\steamapps\common\Slay the Spire 2\mods\SpireReplay`
@@ -36,6 +40,7 @@
 ## Your save data
 
 - **Your real saves are not touched.** Practice runs in a separate game window that uses a throw-away temporary save. Your real saves, collection, achievements, stats and run history are not written to.
+- The temporary practice save starts with everything unlocked (epochs, compendium, etc.; since 1.0.2). The cards that can appear in combat still follow the unlocks you had when the fight was recorded.
 - Recordings are stored in `%APPDATA%\SlayTheSpire2\spire_practice\library` (one `.stspuzzle` file per fight). The mod's own data lives only inside the `spire_practice` folder. Delete it to remove the recordings and nothing else.
 - The mod uses game internals that are not officially supported, so please back up `%APPDATA%\SlayTheSpire2` first. Use at your own risk.
 
@@ -69,8 +74,8 @@ MIT, see [LICENSE](LICENSE).
 
 **Slay the Spire 2 のソロ戦闘を自動で記録し、あとから「この階の、このターンから」やり直せるMODです。**
 
-> MOD ID・Steam ワークショップ名は **SpireReplay** です（このリポジトリ名は `ReplaySpire`）。
-> Slay the Spire 2 v0.114.0 向け。ソロプレイのみ。
+> MOD ID とフォルダの名前は **SpireReplay** のままです（前の版にそのまま上書きできます）。
+> Slay the Spire 2 v0.115.0 向け。ソロプレイのみ。
 
 ### できること
 - **自動記録：** 普通に遊ぶだけで、戦闘の開始時点が保存されます（デッキ・レリック・ポーション・HP・乱数など）。
@@ -82,11 +87,15 @@ MIT, see [LICENSE](LICENSE).
 - **やり直しメニュー：** 同じターンから／1ターン目から（同じ並び・シャッフル）。
 - 記録ファイルは共有（エクスポート／インポート）できます。
 
+### ReviewSpire（ふり返りMOD）と一緒に使う
+
+[ReviewSpire](https://github.com/kagekage4113-lab/ReviewSpire) は、終わったランをAIでふり返るMODです。両方入れると、ふり返りで見ているターンから、そのまま練習を始められます。ReviewSpire のオールインワン版には、このMODがもう入っています（2重に入れないでください）。
+
 ### インストール
 **Steam ワークショップ（いちばん簡単）：** 承認後、ワークショップで購読するだけです。
 
 **手動（このリポジトリから）：**
-1. [Releases](../../releases) から `SpireReplay-v1.0.0.zip` をダウンロードし、リリースの説明にある SHA256 と一致するか確認します。
+1. [Releases](../../releases) から `ReplaySpire-v1.0.2.zip` をダウンロードし、リリースの説明にある SHA256 と一致するか確認します。
 2. 解凍すると `SpireReplay` フォルダができます。
 3. そのフォルダごと、ゲームの実行ファイルと同じ場所の `mods` フォルダに入れます。例：
    `C:\Program Files (x86)\Steam\steamapps\common\Slay the Spire 2\mods\SpireReplay`（`mods` が無ければ作ります）。
@@ -97,6 +106,7 @@ MIT, see [LICENSE](LICENSE).
 
 ### セーブデータについて
 - **本番のセーブには触れません。** 練習は別のゲームウィンドウで、使い捨ての一時セーブを使って動きます。本番のセーブ・コレクション・実績・戦績・ランの履歴には書き込みません。
+- 練習の一時セーブは、断章・図鑑などが最初から全部解放されています（1.0.2 から）。戦闘中に出るカードなどの範囲は、記録した時の解放状態のままです。
 - 記録は `%APPDATA%\SlayTheSpire2\spire_practice\library` に保存します（戦闘ごとに1つの `.stspuzzle`）。MODの保存データは `spire_practice` フォルダの中だけです。消せば記録だけが消え、ほかには影響しません。
 - 公式に想定されていないゲーム内部の機能を使っているため、念のため `%APPDATA%\SlayTheSpire2` のバックアップをおすすめします。本MODの利用による不具合・データ消失について、作者は責任を負いません。
 
