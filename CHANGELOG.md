@@ -1,5 +1,11 @@
 # Changelog / 変更の記録
 
+## 1.0.3 (2026-12-30)
+- Practice: the main menu music no longer keeps playing over the fight. You now hear the music of the act or the boss.
+- 練習の画面で、ロビーのBGMがずっと重なって流れていたのを直しました。その層やボスの曲だけが流れます。
+- Practice: the pause menu now has the Compendium (card library, relics, potion lab, bestiary).
+- 練習の一時停止に「コレクション」を出すようにしました（カードライブラリ・レリック・ポーションラボ・敵の図鑑が開けます）。
+
 ## 1.0.2 (2026-12-28)
 - Now shown as **ReplaySpire** (it was "Spire Replay"). The mod ID and folder name stay `SpireReplay`.
 - 表示名を **ReplaySpire** にそろえました。MOD ID とフォルダの名前は `SpireReplay` のままです。

@@ -124,6 +124,8 @@ public static class Practice
             manager.CombatStateSynchronizer.IsDisabled = true;
             await PreloadManager.LoadRunAssets(state.Players.Select(p => p.Character));
             await PreloadManager.LoadActAssets(state.Act);
+            // 12/30: ロビーのBGMは、戦闘のBGMとは別に鳴っている。ふつうのランではゲームが止めてから始まるが、ここでは自分で止める(止めないと、ずっと重なって流れる)
+            MegaCrit.Sts2.Core.Nodes.Audio.NAudioManager.Instance?.StopMusic();
             manager.Launch();
             NGame.Instance.RootSceneContainer.SetCurrentScene(NRun.Create(state));
             await manager.GenerateMap();
@@ -245,6 +247,9 @@ public static class Practice
     }
     [HarmonyPatch(typeof(MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen.NGameOverScreen), "_Ready")]
     static class Loss { static void Postfix() { if (live) LibraryScreen.Finished(); } }
+    // 12/30: 一時停止の「コレクション」は、遊んだ回数が0だと隠れる。練習用の一時セーブは0回なので、いつも出す
+    [HarmonyPatch(typeof(SaveManager), nameof(SaveManager.IsCompendiumAvailable))]
+    static class Compendium { static void Postfix(ref bool __result) { if (IsChild) __result = true; } }
     [HarmonyPatch(typeof(RunManager), nameof(RunManager.WriteReplay))]
     static class NativeReplayGuard { static bool Prefix() => !IsChild; }
     [HarmonyPatch(typeof(AchievementsUtil), nameof(AchievementsUtil.Unlock))]
