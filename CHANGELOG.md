@@ -1,5 +1,11 @@
 # Changelog / 変更の記録
 
+## 1.0.4 (2026-12-30)
+- The Replay Viewer now fills the whole game screen. Press Esc or Close (now at the top right) to leave it.
+- リプレイビューアを、画面いっぱいに出すようにしました。Esc か、右上に移した「閉じる」で戻ります。
+- Fixed: on some PCs, such as ones with a vertical monitor or a small screen, the viewer was cut to part of the screen.
+- 縦置きのモニターや小さい画面などで、ビューアが画面の一部にしか出ないことがあるのを直しました。
+
 ## 1.0.3 (2026-12-30)
 - Practice: the main menu music no longer keeps playing over the fight. You now hear the music of the act or the boss.
 - 練習の画面で、ロビーのBGMがずっと重なって流れていたのを直しました。その層やボスの曲だけが流れます。

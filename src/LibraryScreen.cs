@@ -295,13 +295,22 @@ internal static class LibraryScreen
     // ①ランを選ぶ → ②HPグラフ/マップから階を選ぶ → ③ターンと始め方を選ぶ(ビューアと同じ流れ)
     static void Open(NMainMenu menu)
     {
-        var window = new Window { Title = Loc.L("リプレイビューア", "Replay Viewer"), Size = new Vector2I((int)(menu.GetViewport().GetVisibleRect().Size.X * 0.96), (int)(menu.GetViewport().GetVisibleRect().Size.Y * 0.92)), Exclusive = false, Transient = true, Theme = UiTheme() };
+        var window = new Window { Title = Loc.L("リプレイビューア", "Replay Viewer"), Size = (Vector2I)menu.GetViewport().GetVisibleRect().Size, Borderless = true, Exclusive = false, Transient = true, Theme = UiTheme() };
         menu.AddChild(window);
         window.CloseRequested += window.QueueFree;
+        window.WindowInput += e => { if (e is InputEventKey { Pressed: true, Keycode: Key.Escape }) window.QueueFree(); };
+        var back = new ColorRect { Color = new Color("#10131a") };
+        window.AddChild(back);
+        back.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         var box = new VBoxContainer();
         window.AddChild(box);
         box.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        box.OffsetLeft = 16; box.OffsetRight = -16; box.OffsetTop = 16; box.OffsetBottom = -16;
+        box.OffsetLeft = 16; box.OffsetRight = -16; box.OffsetTop = 14; box.OffsetBottom = -14;
+        // 上: 題名と「閉じる」(ReviewSpire のふり返りと同じ、右上)
+        var top = new HBoxContainer { CustomMinimumSize = new Vector2(0, 44) }; box.AddChild(top);
+        var head = new Label { Text = Loc.L("リプレイビューア", "Replay Viewer"), VerticalAlignment = VerticalAlignment.Center, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        head.AddThemeFontSizeOverride("font_size", 20); top.AddChild(head);
+        top.AddChild(Button(Loc.L("×　閉じる", "×  Close"), window.QueueFree));
         var cols = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill }; box.AddChild(cols);
         var runs = new ItemList { CustomMinimumSize = new Vector2(300, 0), SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         var right = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
@@ -567,7 +576,7 @@ internal static class LibraryScreen
 
         row.AddChild(new Label { Text = Loc.L("ターン", "Turn") }); row.AddChild(turnBox); row.AddChild(new Label { Text = Loc.L("から", "onward") }); row.AddChild(fixedOrder); row.AddChild(randomOrder);
         row.AddChild(Button(Loc.L("インポート", "Import"), () => Dialog(false, p => Refresh(Library.Import(p)))));
-        row.AddChild(export); row.AddChild(Button(Loc.L("閉じる", "Close"), window.QueueFree));
+        row.AddChild(export);
         info.BbcodeEnabled = true; info.AddThemeConstantOverride("table_h_separation", 0); info.AddThemeConstantOverride("table_v_separation", 6);
         // 左のターン一覧を選ぶと、そのターンの中身を右に出す。開始ターンの指定も同時に合わせる
         turnList.ItemSelected += i => {
@@ -575,7 +584,18 @@ internal static class LibraryScreen
             logBox.Text = logTurns[(int)i].Body; logBox.ScrollToLine(0);
             if (logTurns[(int)i].R >= 1) turnBox.Value = logTurns[(int)i].R;
         };
-        Refresh(null); window.PopupCentered();
+        Refresh(null);
+        // 画面いっぱいに出す。Popup 系は、ゲームの中の座標をパソコンの画面の大きさと比べて縮めてしまうので使わない(縦置きのモニターや小さい画面で右や下が空く)
+        var stage = menu.GetViewport();
+        void Fit()
+        {
+            if (!GodotObject.IsInstanceValid(window) || !GodotObject.IsInstanceValid(stage)) return;
+            window.Position = Vector2I.Zero;
+            window.Size = (Vector2I)stage.GetVisibleRect().Size;
+        }
+        stage.SizeChanged += Fit;
+        window.TreeExiting += () => { if (GodotObject.IsInstanceValid(stage)) stage.SizeChanged -= Fit; };
+        Fit();
     }
 
     internal static void PracticeBar(bool shuffle, int turn = 1)
