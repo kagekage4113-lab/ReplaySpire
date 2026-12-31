@@ -20,14 +20,14 @@
 
 ## Works with ReviewSpire
 
-[ReviewSpire](https://github.com/kagekage4113-lab/ReviewSpire) (Japanese only for now) reviews each finished run with an AI. With both installed, you can jump from a reviewed turn straight into practice. Its `AllInOne` download already contains this mod, so do not install both copies.
+[ReviewSpire](https://github.com/kagekage4113-lab/ReviewSpire) reviews each finished run with an AI. With both installed, you can jump from a reviewed turn straight into practice. Its `AllInOne` download already contains this mod, so do not install both copies.
 
 ## Install
 
 **Steam Workshop (easiest):** subscribe to *Spire Replay* (link: see the Releases page / the Workshop page once approved).
 
 **Manual (from this repository):**
-1. Download `ReplaySpire-v1.0.4.zip` from the [Releases](../../releases) page and check its SHA256 (shown in the release notes).
+1. Download `ReplaySpire-v1.0.5.zip` from the [Releases](../../releases) page and check its SHA256 (shown in the release notes).
 2. Unzip it. You get a folder named `SpireReplay`.
 3. Put that whole folder into the `mods` folder next to the game executable, for example
    `C:\Program Files (x86)\Steam\steamapps\common\Slay the Spire 2\mods\SpireReplay`
@@ -95,7 +95,7 @@ MIT, see [LICENSE](LICENSE).
 **Steam ワークショップ（いちばん簡単）：** 承認後、ワークショップで購読するだけです。
 
 **手動（このリポジトリから）：**
-1. [Releases](../../releases) から `ReplaySpire-v1.0.4.zip` をダウンロードし、リリースの説明にある SHA256 と一致するか確認します。
+1. [Releases](../../releases) から `ReplaySpire-v1.0.5.zip` をダウンロードし、リリースの説明にある SHA256 と一致するか確認します。
 2. 解凍すると `SpireReplay` フォルダができます。
 3. そのフォルダごと、ゲームの実行ファイルと同じ場所の `mods` フォルダに入れます。例：
    `C:\Program Files (x86)\Steam\steamapps\common\Slay the Spire 2\mods\SpireReplay`（`mods` が無ければ作ります）。

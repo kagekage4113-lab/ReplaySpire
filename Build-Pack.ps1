@@ -13,13 +13,13 @@ $references = Get-ChildItem $libs -Filter *.dll | Where-Object { $_.Name -notlik
 $modId = 'SpireReplay'
 $out = Join-Path $root "mods\$modId"
 [IO.Directory]::CreateDirectory($out) | Out-Null
-$sources = @("$PSScriptRoot\src\Puzzle.cs", "$PSScriptRoot\src\Practice.cs", "$PSScriptRoot\src\Recorder.cs", "$PSScriptRoot\src\Extras.cs", "$PSScriptRoot\src\LibraryScreen.cs", "$PSScriptRoot\src\Bridge.cs", "$PSScriptRoot\src\LogView.cs", "$PSScriptRoot\src\Loc.cs", "$PSScriptRoot\src\FloorDetail.cs")
+$sources = @("$PSScriptRoot\src\Puzzle.cs", "$PSScriptRoot\src\Practice.cs", "$PSScriptRoot\src\Recorder.cs", "$PSScriptRoot\src\Extras.cs", "$PSScriptRoot\src\LibraryScreen.cs", "$PSScriptRoot\src\Bridge.cs", "$PSScriptRoot\src\LogView.cs", "$PSScriptRoot\src\Loc.cs", "$PSScriptRoot\src\FloorDetail.cs", "$PSScriptRoot\src\Catalog.cs")
 if ($Smoke) { $sources += "$PSScriptRoot\tests\Smoke.cs","$PSScriptRoot\tests\RecordSmoke.cs" }
 $opts = @('/nologo','/nostdlib+','/target:library','/optimize+','/deterministic+', '/langversion:latest',"/out:$out\$modId.dll")
 & dotnet $compiler @opts @references @sources
 if ($LASTEXITCODE -ne 0) { throw "$modId build failed" }
 $desc = 'Records your solo combats and lets you replay them from any floor and turn, in a separate practice window that never touches your real save.'
-$manifest = [ordered]@{id=$modId;name='ReplaySpire';author='Spire Replay Project';description=$desc;version='1.0.4';has_pck=$false;has_dll=$true;dependencies=@();affects_gameplay=$false}
+$manifest = [ordered]@{id=$modId;name='ReplaySpire';author='Spire Replay Project';description=$desc;version='1.0.5';has_pck=$false;has_dll=$true;dependencies=@();affects_gameplay=$false}
 [IO.File]::WriteAllText("$out\$modId.json", ($manifest | ConvertTo-Json))
 foreach ($f in 'README.md','LICENSE') { $src = Join-Path $PSScriptRoot "release\$f"; if (Test-Path $src) { Copy-Item $src $out -Force } }
 if (-not $Smoke) {

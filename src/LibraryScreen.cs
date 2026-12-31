@@ -11,12 +11,6 @@ namespace SpirePractice;
 
 internal static class LibraryScreen
 {
-    sealed class Rec
-    {
-        public string Path, Char, Enemy, Hp; public DateTime Time; public long RunStart; public int Act, Floor, Asc;
-        public string FloorText => Loc.Ja ? $"{Act}層{Floor}階" : $"Act {Act} F{Floor}";
-    }
-    static readonly Dictionary<string, Rec> recCache = new();
     static readonly Dictionary<string, string> charJp = new() { ["IRONCLAD"] = "アイアンクラッド", ["SILENT"] = "サイレント", ["DEFECT"] = "ディフェクト",
         ["REGENT"] = "リージェント", ["NECROBINDER"] = "ネクロバインダー", ["FOOL"] = "フール" };
     static readonly string[] CharOrder = { "IRONCLAD", "SILENT", "REGENT", "NECROBINDER", "DEFECT", "FOOL" };
@@ -81,34 +75,6 @@ internal static class LibraryScreen
     static readonly Dictionary<string, (string n, string g)> typeEn = new() { ["monster"] = ("Combat", "C"), ["elite"] = ("Elite", "E"), ["boss"] = ("Boss", "B"), ["rest"] = ("Rest", "R"), ["shop"] = ("Shop", "S"), ["treasure"] = ("Chest", "T"), ["unknown"] = ("?", "?"), ["ancient"] = ("Ancient", "A") };
     static string TName(string t) => Loc.Ja ? TypeInfo[t].ja : (typeEn.TryGetValue(t, out var e) ? e.n : t);
     static string TGlyph(string t) => Loc.Ja ? TypeInfo[t].g : (typeEn.TryGetValue(t, out var e) ? e.g : "?");
-    // 12/4: 記録ファイルの要約(一覧用)。読み込みは1回だけ控える
-    static Rec Summary(FileInfo f)
-    {
-        if (recCache.TryGetValue(f.FullName, out var cached)) return cached;
-        var rec = new Rec { Path = f.FullName, Time = f.LastWriteTime, Enemy = Loc.L("敵不明", "Unknown enemy"), Char = "?", Hp = "" };
-        try {
-            using var doc = JsonDocument.Parse(File.ReadAllBytes(f.FullName));
-            var r = doc.RootElement; var st = r.GetProperty("start");
-            string enc = null;
-            if (st.TryGetProperty("pre_finished_room", out var room) && room.ValueKind == JsonValueKind.Object &&
-                room.TryGetProperty("encounter_id", out var eid) && eid.ValueKind == JsonValueKind.String) enc = eid.GetString();
-            if (enc == null && r.TryGetProperty("encounter", out var e) && e.ValueKind == JsonValueKind.String) enc = e.GetString();
-            if (enc != null) {
-                string entry = enc.Contains('.') ? enc.Substring(enc.IndexOf('.') + 1) : enc;
-                try { rec.Enemy = ModelDb.GetById<EncounterModel>(new ModelId("ENCOUNTER", entry)).Title.GetFormattedText(); } catch { rec.Enemy = entry; }
-            }
-            var pl = st.GetProperty("players")[0];
-            string ch = pl.GetProperty("character_id").GetString(); rec.Char = ch.Contains('.') ? ch.Substring(ch.IndexOf('.') + 1) : ch;
-            rec.Act = st.GetProperty("current_act_index").GetInt32() + 1;
-            rec.Floor = st.TryGetProperty("visited_map_coords", out var vc) && vc.ValueKind == JsonValueKind.Array ? vc.GetArrayLength() : 0;
-            rec.Asc = st.TryGetProperty("ascension", out var a) ? a.GetInt32() : 0;
-            rec.RunStart = st.TryGetProperty("start_time", out var t) && t.ValueKind == JsonValueKind.Number ? t.GetInt64() : 0;
-            if (pl.TryGetProperty("current_hp", out var h) && pl.TryGetProperty("max_hp", out var m)) rec.Hp = $"HP{h.GetInt32()}/{m.GetInt32()}";
-        } catch { }
-        recCache[f.FullName] = rec;
-        return rec;
-    }
-
     static Button Button(string text, Action click)
     {
         var b = new Button { Text = text };
@@ -210,7 +176,7 @@ internal static class LibraryScreen
     static string Str(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
     static int Int(JsonElement e, string name, int def = 0) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : def;
 
-    static RunData BuildRun(List<Rec> recs)
+    static RunData BuildRun(List<Rec> recs, Dictionary<string, byte[]> bytes)
     {
         var rd = new RunData();
         var docs = new List<JsonDocument>();
@@ -220,7 +186,7 @@ internal static class LibraryScreen
             var fileOf = new Dictionary<int, string>();
             foreach (var rec in recs.OrderBy(x => x.Time)) {
                 JsonDocument doc;
-                try { doc = JsonDocument.Parse(File.ReadAllBytes(rec.Path)); } catch { continue; }
+                try { doc = JsonDocument.Parse(bytes[rec.Path]); } catch { continue; }
                 docs.Add(doc);
                 var root = doc.RootElement; if (!root.TryGetProperty("start", out var st)) continue;
                 int hc = 0;
@@ -293,7 +259,7 @@ internal static class LibraryScreen
     }
 
     // ①ランを選ぶ → ②HPグラフ/マップから階を選ぶ → ③ターンと始め方を選ぶ(ビューアと同じ流れ)
-    static void Open(NMainMenu menu)
+    static void Open(Node menu)
     {
         var window = new Window { Title = Loc.L("リプレイビューア", "Replay Viewer"), Size = (Vector2I)menu.GetViewport().GetVisibleRect().Size, Borderless = true, Exclusive = false, Transient = true, Theme = UiTheme() };
         menu.AddChild(window);
@@ -318,7 +284,9 @@ internal static class LibraryScreen
         string charFilter = null;   // キャラクターで絞り込み(null=すべて)
         var filterRow = new HFlowContainer();
         var left = new VBoxContainer { CustomMinimumSize = new Vector2(300, 0), SizeFlagsVertical = Control.SizeFlags.ExpandFill };
-        left.AddChild(filterRow); left.AddChild(runs);
+        var reading = new Label { Visible = false };      // 記録を裏で読んでいる間だけ出す
+        reading.AddThemeColorOverride("font_color", new Color("#8a93a6"));
+        left.AddChild(filterRow); left.AddChild(reading); left.AddChild(runs);
         cols.AddChild(left); cols.AddChild(right);
         var chart = new Control { CustomMinimumSize = new Vector2(0, 170), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, ClipContents = true, MouseFilter = Control.MouseFilterEnum.Stop };
         var tabs = new HBoxContainer();
@@ -396,20 +364,44 @@ internal static class LibraryScreen
                 b.Disabled = a == actTab; tabs.AddChild(b);
             }
         }
-        void ShowRun(int g)
+        // 記録がまだ読み終わっていない間、進み具合を出す。読めた分は途中でも一覧に出し、終わったら全部で並べ直す(選んでいる階はそのまま)
+        bool watching = false;
+        async void Watch()
         {
-            run = null; sel = null; SelectFile(null);
+            if (watching || !Catalog.Busy) return;
+            watching = true; var tree = window.GetTree(); int shown = 0;
+            while (Catalog.Busy) {
+                var (n, all) = Catalog.Progress; reading.Visible = all > 3; reading.Text = Loc.L($"記録を読んでいます… {n}/{all}", $"Reading recordings… {n}/{all}");
+                if (shown == 0 && groups.Count == 0 && n >= Math.Min(200, all)) { shown = n; Refresh(null); }
+                await tree.ToSignal(tree.CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+                if (!GodotObject.IsInstanceValid(window) || window.IsQueuedForDeletion()) return;
+            }
+            watching = false; if (!reading.Visible) return;
+            reading.Visible = false;
+            Refresh(sel?.File);
+        }
+        // 選んだランの記録(数十個)も、読むのは裏で。at = 開いておきたい階の記録
+        int asked = 0;
+        async void ShowRun(int g, string at = null)
+        {
+            run = null; sel = null; SelectFile(null); int my = ++asked;
             if (g < 0 || g >= groups.Count) { chart.QueueRedraw(); mapView.QueueRedraw(); return; }
-            string key = string.Join("|", groups[g].Select(r => r.Path).OrderBy(x => x));
-            if (!runCache.TryGetValue(key, out run)) { run = BuildRun(groups[g]); runCache[key] = run; }
+            var recs = groups[g]; string key = string.Join("|", recs.Select(r => r.Path).OrderBy(x => x));
+            if (!runCache.TryGetValue(key, out var got)) {
+                info.Text = Loc.L("読み込んでいます…", "Loading…"); RebuildTabs(); chart.QueueRedraw(); mapView.QueueRedraw();
+                var bytes = await System.Threading.Tasks.Task.Run(() => recs.ToDictionary(r => r.Path, r => { try { return File.ReadAllBytes(r.Path); } catch { return null; } }));
+                if (my != asked || !GodotObject.IsInstanceValid(window) || window.IsQueuedForDeletion()) return;     // その間に、別のランを選んだ・閉じた
+                got = BuildRun(recs, bytes); runCache[key] = got;
+            }
+            run = got;
             actTab = run.Floors.Count > 0 ? run.Floors.Last().Act : 0;
             RebuildTabs();
-            Pick(run.Floors.LastOrDefault(f => f.File != null) ?? run.Floors.LastOrDefault());
+            Pick(run.Floors.FirstOrDefault(f => at != null && f.File == at) ?? run.Floors.LastOrDefault(f => f.File != null) ?? run.Floors.LastOrDefault());
         }
         void Refresh(string prefer)
         {
             Directory.CreateDirectory(Library.Folder); runs.Clear(); groups.Clear();
-            var every = new DirectoryInfo(Library.Folder).EnumerateFiles("*" + Library.Extension).Select(Summary).ToList();
+            var every = Catalog.List(Library.Folder, Path.Combine(Library.Folder, "..", "index.json"));
             RebuildFilter(every.Select(r => r.Char).Where(c => c != "?").Distinct().OrderBy(c => { int k = Array.IndexOf(CharOrder, c); return k < 0 ? 99 : k; }).ThenBy(c => c).ToList());
             var all = charFilter == null ? every : every.Where(r => r.Char == charFilter).ToList();
             // 同じラン = 開始時刻とキャラクターが同じ記録。新しいランが上
@@ -420,7 +412,8 @@ internal static class LibraryScreen
                 runs.AddItem($"{gl.Max(r => r.Time):MM/dd HH:mm}　{CharName(gl[0].Char)}\n{gl.Count}" + Loc.L("戦　〜", " fights - to ") + $"{last.FloorText}" + (gl[0].Asc > 0 ? $"  A{gl[0].Asc}" : ""));
                 if (prefer != null && gl.Any(r => r.Path == prefer)) pick = i;
             }
-            if (groups.Count > 0) { runs.Select(pick); ShowRun(pick); } else ShowRun(-1);
+            if (groups.Count > 0) { runs.Select(pick); ShowRun(pick, prefer); } else ShowRun(-1);
+            Watch();
         }
         runs.ItemSelected += i => ShowRun((int)i);
         // キャラクターのアイコンで絞り込む(アイコンはゲーム本体のもの。無ければ名前)
@@ -452,7 +445,7 @@ internal static class LibraryScreen
                     try {
                         var full = Path.GetFullPath(r.Path);
                         if (full.StartsWith(root, StringComparison.OrdinalIgnoreCase) && full.EndsWith(Library.Extension, StringComparison.Ordinal)) File.Delete(full);
-                        recCache.Remove(r.Path);
+                        Catalog.Remove(r.Path);
                     } catch (Exception e) { GD.PushWarning("delete: " + e.Message); }
                 }
                 runCache.Clear(); dlg.QueueFree(); Refresh(null);

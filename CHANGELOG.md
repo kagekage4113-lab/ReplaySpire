@@ -1,5 +1,9 @@
 # Changelog / 変更の記録
 
+## 1.0.5 (2026-12-31)
+- Fixed: with thousands of recordings, the game froze for up to a minute when you opened the Replay Viewer. Recordings are now read in the background, and only new ones are read the next time.
+- 記録が何千もあると、リプレイビューアを開いた時にゲームが1分ほど固まることがあったのを直しました。裏で読むようにして、次からは新しい記録だけを読みます。
+
 ## 1.0.4 (2026-12-30)
 - The Replay Viewer now fills the whole game screen. Press Esc or Close (now at the top right) to leave it.
 - リプレイビューアを、画面いっぱいに出すようにしました。Esc か、右上に移した「閉じる」で戻ります。
