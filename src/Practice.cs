@@ -31,7 +31,7 @@ namespace SpirePractice;
 [ModInitializer(nameof(Init))]
 public static class Practice
 {
-    internal static readonly string Selected = System.Environment.GetEnvironmentVariable("SPIRE_PRACTICE_SESSION");
+    internal static string Selected = System.Environment.GetEnvironmentVariable("SPIRE_PRACTICE_SESSION");
     internal static bool IsChild => !string.IsNullOrEmpty(Selected);
     static bool begun, live;
     public static void Init()
@@ -85,6 +85,34 @@ public static class Practice
 
     static void Log(string m) { try { File.AppendAllText(Path.Combine(Library.Folder, "..", "debug_log.txt"), DateTime.Now.ToString("HH:mm:ss") + " " + m + "\n"); } catch { } }
 
+    static ulong Dice() => BitConverter.ToUInt64(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8));
+    /// 窓を閉じずに、この戦闘を最初から(または、そのターンから)やり直す。できない時は false(呼んだ側が、窓ごと開き直す)
+    internal static bool Retry(bool shuffle, int turn)
+    {
+        if (!Ready || broken) return false;
+        try {
+            if (shuffle) { seeds = new[] { Dice(), Dice() }; origin = own = null; originKeys = tapeKeys = null; tape = new(); turns = 1; }      // 引く順番が変わるので、元の記録とは比べられない
+            else {
+                if (origin == null || seeds != null) { seeds = null; own = null; origin = Library.ReadMovie(Path.Combine(Library.Folder, Selected)); originKeys = Keys(origin); }
+                Load(origin);
+            }
+            lateShuffle = false; ai = null;
+            LibraryScreen.Mode(shuffle, turn);
+            seeking = true; _ = Move(turn);
+            return true;
+        } catch (Exception e) { Log("retry: " + e.Message); return false; }
+    }
+    /// 窓を閉じずに、ほかの戦闘の記録を開く(ふり返りの表を、裏で続けて作る時に使う)
+    internal static string Open(string file)
+    {
+        if (!Ready) return "not ready";
+        try { Library.Read(Path.Combine(Library.Folder, file)); } catch (Exception e) { return e.Message; }
+        Selected = file; origin = null;
+        return Retry(false, 1) ? null : "failed";
+    }
+    /// 裏で動かしている分の番号。元のゲームの音を消すかどうかを決める時に、数えない
+    internal static int Hidden;
+
     static async Task StartPractice()
     {
         try {
@@ -106,9 +134,8 @@ public static class Practice
             UnlockAll(storage);
             int turn = StartTurn;
             bool shuffle = System.Environment.GetEnvironmentVariable("SPIRE_PRACTICE_SHUFFLE") == "1";
-            ulong Roll() => BitConverter.ToUInt64(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8));
-            if (shuffle) seeds = new[] { Roll(), Roll() };
-            try { if (!shuffle || turn > 1) Load(Library.ReadMovie(file)); } catch (Exception e) { Log("tape: " + e.Message); if (turn > 1) throw; }   // 途中のターンから始める時は、記録の操作列で、戦闘の頭から早送りする
+            if (shuffle) seeds = new[] { Dice(), Dice() };
+            try { if (!shuffle || turn > 1) { origin = Library.ReadMovie(file); originKeys = Keys(origin); Load(origin); } } catch (Exception e) { Log("tape: " + e.Message); if (turn > 1) throw; }   // 途中のターンから始める時は、記録の操作列で、戦闘の頭から早送りする
             await Begin(turn, shuffle && turn <= 1);
             if (shuffle && turn > 1) { Mock(RunManager.Instance.DebugOnlyGetState()); lateShuffle = true; }   // 早送りは「同じ乱数」でないと記録と食い違うので、引き直しは到着した後で行う
             CombatManager.Instance.CombatEnded += _ => { try { Keep(); } catch { } LibraryScreen.Finished(); };
@@ -124,8 +151,8 @@ public static class Practice
 
     // ---- 1/2: 同じ窓の中で、戦闘のほかのターンへ移る(巻き戻し・早送り) ----
     // ゲームは練習の間も、打った手を自分で記録している(CombatReplayWriter)。その記録を「テープ」として持っておき、戦闘の頭から、行きたいターンまで流し直す。
-    // 最初のテープは、元のランで打った手。途中で違う手を打つと、そこから先は新しい手のテープになる
-    static List<CombatReplayEvent> tape; static ulong[] seeds; static bool lateShuffle, seeking, rolling, halt, single; static object writing; static int played, picked, turns;
+    // テープは2本ある: origin = 元のランで打った手(ずっと変わらない)、own = この窓で打った手(AIの手も。元と違う手を打った時だけできる)。tape = 今、乗っている方
+    static List<CombatReplayEvent> tape; static ulong[] seeds; static bool lateShuffle, seeking, rolling, halt, single, broken; static object writing; static int turns; static CombatReplay origin, own; static List<string> originKeys, tapeKeys;
     static void Mock(RunState state)
     {
         if (seeds == null) return;
@@ -133,25 +160,28 @@ public static class Practice
     }
     static CombatReplay Written() => AccessTools.Field(typeof(CombatReplayWriter), "_replay").GetValue(RunManager.Instance.CombatReplayWriter) as CombatReplay;
     static int Acts(List<CombatReplayEvent> e) => e?.Count(x => x.eventType == CombatReplayEventType.GameAction) ?? 0;
-    /// 今の戦闘で、早送りの後に新しい手を打っていたら、テープを入れかえる
+    // 1つの操作を、そのまま比べられる文字にする
+    static string Key(CombatReplayEvent x) { var to = new MegaCrit.Sts2.Core.Multiplayer.Serialization.PacketWriter { WarnOnGrow = false }; x.Serialize(to); return Convert.ToHexString(to.Buffer, 0, to.BytePosition); }
+    static List<string> Keys(CombatReplay r) => r?.events.Select(Key).ToList();
+    static CombatReplay keyed; static List<string> keys = new();      // 今の戦闘の分は、増えた所だけ作る
+    static List<string> Now(CombatReplay w) { if (!ReferenceEquals(keyed, w)) { keyed = w; keys = new(); } while (w != null && keys.Count < w.events.Count) keys.Add(Key(w.events[keys.Count])); return keys; }
+    static bool Starts(List<string> part, List<string> all) { if (all == null || part.Count > all.Count) return false; for (int i = part.Count - 1; i >= 0; i--) if (part[i] != all[i]) return false; return true; }      // 違いは後ろの方にあるので、後ろから見る
+    /// 今の戦闘が、ここまで元の記録と同じか
+    static bool OnOrigin() => Starts(Now(Written()), originKeys);
+    /// 今の戦闘で、乗っているテープと違う手を打っていたら、乗りかえる(元の記録は、書きかえない)
     static void Keep()
     {
         var w = Written();
         if (rolling || w == null || !ReferenceEquals(w, writing)) return;      // 次の部屋へ進んだ後は、前の戦闘のテープのまま
-        if (Acts(w.events) > played) { Load(w); return; }
-        // 手はまだ打っていなくても、「カードを選ぶ」で記録と違う物を選んでいたら、そこから先の記録は使えない
-        var mine = Picks(w.events); if (mine.Count <= picked) return;
-        if (tape == null) { Load(w); return; }
-        var old = Picks(tape.Take(Spot()));
-        if (mine.Count > old.Count || mine.Where((x, i) => !x.SequenceEqual(old[i])).Any()) Load(w); else picked = mine.Count;
+        if (Starts(Now(w), tapeKeys)) return;
+        if (OnOrigin()) Load(origin); else { own = w; Load(w); }
     }
-    // ターンの数は、ゲームが記録に残す「ターンの始まり」の印で数える(番を終えた数だと、敵の番に負けた時に1つ多くなる)
-    /// 「選ぶ」の答えを、比べられる形にした物
-    static List<byte[]> Picks(IEnumerable<CombatReplayEvent> e) => (e ?? Enumerable.Empty<CombatReplayEvent>()).Where(x => x.eventType == CombatReplayEventType.PlayerChoice).Select(x => {
-        var to = new MegaCrit.Sts2.Core.Multiplayer.Serialization.PacketWriter { WarnOnGrow = false }; x.playerChoiceResult.Value.Serialize(to); return to.Buffer.Take(to.BytePosition).ToArray(); }).ToList();
+    static List<CombatReplayEvent> Picks(IEnumerable<CombatReplayEvent> e) => (e ?? Enumerable.Empty<CombatReplayEvent>()).Where(x => x.eventType == CombatReplayEventType.PlayerChoice).ToList();      // 「カードを選ぶ」の答え
     /// テープの中で、次に流す手の場所
-    static int Spot() { int at = 0; for (int n = 0; at < tape.Count; at++) if (tape[at].eventType == CombatReplayEventType.GameAction && n++ == played) break; return at; }
-    static void Load(CombatReplay r) { tape = r.events.ToList(); played = Acts(tape); picked = Picks(tape).Count; turns = r.checksumData.Count(c => c.context != null && c.context.StartsWith("After player turn start", StringComparison.OrdinalIgnoreCase)); }
+    static int Spot() { int at = 0, played = Acts(Written()?.events); for (int n = 0; at < tape.Count; at++) if (tape[at].eventType == CombatReplayEventType.GameAction && n++ == played) break; return at; }
+    static void Load(CombatReplay r) { tape = r.events.ToList(); tapeKeys = ReferenceEquals(r, origin) ? originKeys : ReferenceEquals(r, keyed) ? keys.ToList() : Keys(r); turns = Starting(r).Count(); }
+    // ターンの数は、ゲームが記録に残す「ターンの始まり」の印で数える(番を終えた数だと、敵の番に負けた時に1つ多くなる)
+    static IEnumerable<ReplayChecksumData> Starting(CombatReplay r) => (r?.checksumData ?? new()).Where(c => c.context != null && c.context.StartsWith("After player turn start", StringComparison.OrdinalIgnoreCase));
     /// いま手を打てる戦闘の途中か。ReviewSpire の観戦の帯も、ここを見る
     internal static bool Ready => live && !seeking && !rolling;
     /// 移れる一番後ろのターン。引く順番を途中から変えた時は、同じ並びを作り直せないので 0
@@ -171,8 +201,71 @@ public static class Practice
         _ = Move(turn);
         return null;
     }
-    /// テープに、まだ流していない手が残っているか(残っていれば、記録の通りに進められる)
-    internal static bool More { get { if (!Ready || lateShuffle) return false; try { Keep(); } catch { return false; } return Acts(tape) > played; } }
+    /// 元の記録と、この窓で打った手の、それぞれのターンの数(無ければ 0)と、今どちらに乗っているか
+    internal static int[] Lines()
+    {
+        if (!IsChild || lateShuffle || seeking) return new[] { 0, 0, 0 };
+        try { Keep(); return new[] { origin == null ? 0 : Starting(origin).Count(), own == null ? 0 : Starting(own).Count(), origin != null && ReferenceEquals(tapeKeys, originKeys) ? 1 : 0 }; } catch { return new[] { 0, 0, 0 }; }
+    }
+    /// どちらの手で行くかを選んで、そのターンの頭へ移る。original = 元の記録
+    internal static string SeekLine(int turn, bool original)
+    {
+        var to = original ? origin : own;
+        if (!Ready || to == null || turn < 1 || turn > Starting(to).Count()) return Loc.L("そのターンの記録がありません。", "That turn is not recorded.");
+        Keep(); Load(to);
+        return Seek(turn);
+    }
+    static int Round() => CombatManager.Instance.DebugOnlyGetState()?.RoundNumber ?? 0;
+    /// 元の記録の通りに進められるか。違う手を打った後でも、そのターンの記録があれば、そのターンの頭に戻って進められる
+    internal static bool More { get {
+        if (!Ready || lateShuffle || origin == null || !CombatManager.Instance.IsInProgress) return false;
+        try { Keep(); return OnOrigin() ? Acts(origin.events) > Acts(Written().events) : Round() <= Starting(origin).Count(); } catch { return false; } } }
+    /// 元の記録と、この窓で打った手を、ターンごとに比べるための表(ReviewSpire の「比べる」が使う)。どれも、画面に見えている数字だけ
+    internal static string Compare()
+    {
+        if (!IsChild) return null;
+        try { if (!rolling && !seeking) Keep(); } catch { }
+        var doc = new System.Text.Json.Nodes.JsonObject { ["rec"] = Rows(origin), ["own"] = Rows(own), ["v"] = 2, ["ai"] = ai != null && own != null && Starts(ai, Keys(own)) };
+        return doc.ToJsonString();
+    }
+    // この窓で打った手が、1ターン目からずっとAIの手か。ReviewSpire が、打ち始める時(AiBegan)と、打っている間(AiMoved)に呼ぶ
+    static List<string> ai;
+    internal static void AiBegan()
+    {
+        var w = Written(); if (w == null) { ai = null; return; }
+        var k = Now(w);
+        if (Acts(w.events) == 0) { ai = k.ToList(); return; }
+        if (ai == null || Starts(k, ai)) return;
+        // AIが止まった後に増えたのが、番の切りかわりなど、人の手でない物だけなら、続き
+        if (!Starts(ai, k) || w.events.Skip(ai.Count).Any(x => x.eventType == CombatReplayEventType.PlayerChoice || x.eventType == CombatReplayEventType.GameAction && x.action is not NetReadyToBeginEnemyTurnAction)) ai = null;
+    }
+    internal static void AiMoved() { var w = Written(); if (ai == null || w == null) return; var k = Now(w); if (k.Count > ai.Count || !Starts(k, ai)) ai = k.ToList(); }
+    static System.Text.Json.Nodes.JsonArray Rows(CombatReplay r)
+    {
+        var rows = new System.Text.Json.Nodes.JsonArray(); if (r == null) return rows;
+        var acts = new List<List<string>> { new() };
+        // そのターンに使った札とポーションを、使った順に。ポーションは、記録に入れ物の番号しか無いので、持っていた物から名前を引く
+        var held = new Dictionary<int, string>();
+        try { foreach (var x in r.serializableRun.Players[0].Potions) held[x.SlotIndex] = x.Id.ToString(); } catch { }
+        foreach (var e in r.events.ToList()) {
+            if (e.eventType != CombatReplayEventType.GameAction) continue;
+            if (e.action is NetPlayCardAction c) acts[^1].Add(LogView.Name(c.modelId.ToString()));
+            else if (e.action is NetUsePotionAction q) { acts[^1].Add(held.Remove((int)q.potionIndex, out var id) ? LogView.Name(id) : Loc.L("ポーション", "Potion")); }
+            else if (e.action is NetReadyToBeginEnemyTurnAction) acts.Add(new());
+        }
+        System.Text.Json.Nodes.JsonArray Arr(IEnumerable<System.Text.Json.Nodes.JsonNode> x) => new(x.ToArray());
+        int t = 0;
+        foreach (var c in Starting(r).ToList()) {
+            var st = c.fullState; var me = st.Creatures.First(x => x.playerId != null); var p = st.Players[0];
+            rows.Add(new System.Text.Json.Nodes.JsonObject {
+                ["t"] = ++t, ["hp"] = me.currentHp, ["max"] = me.maxHp, ["block"] = me.block,
+                ["pow"] = Arr(me.powers.Select(x => (System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonArray(LogView.Name(x.id.ToString()), x.amount))),
+                ["pot"] = Arr(p.potions.Select(x => (System.Text.Json.Nodes.JsonNode)LogView.Name(x.id.ToString()))),
+                ["foe"] = Arr(st.Creatures.Where(x => x.monsterId != null).Select(x => (System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonArray(LogView.Name(x.monsterId.ToString()), x.currentHp, x.maxHp, x.block))),
+                ["play"] = Arr((t <= acts.Count ? acts[t - 1] : new()).Select(x => (System.Text.Json.Nodes.JsonNode)x)) });
+        }
+        return rows;
+    }
     /// 記録の通りに、目に見える速さで進めている間か
     internal static bool Rolling => rolling;
     internal static void Halt() => halt = true;
@@ -189,6 +282,13 @@ public static class Practice
         try {
             // 「カードを選ぶ」(ギャンブルチップなど)が開いたままの時は、画面の方が答えを待っている。手札から選ぶ画面なら、記録のカードを目の前で選んでいく。
             // ほかの画面だったり、うまく選べなかったりした時は、ターンの頭から作り直して、選ぶ所も記録の通りに済ませる(この時だけ暗転する)
+            bool same = OnOrigin();
+            Load(origin);
+            if (!same) {      // 違う手を打った後は、元の記録の、そのターンの頭から
+                int now = Math.Max(1, Round());
+                Log("roll: back to the recording, turn " + now);
+                await Rebuild(now, now > 1);      // 1ターン目の頭の「選ぶ」は、作り直した後に、下で目の前で選ぶ
+            }
             if (Picks(Written()?.events).Count < Picks(tape.Take(Spot())).Count) {
                 bool answered = await Answer(gap);
                 if (halt || answered && single) return;
@@ -204,7 +304,7 @@ public static class Practice
             RunManager.Instance.ChecksumTracker.ChecksumGenerated += CountTurn;      // 敵の番が終わったかどうかを、これで数える
             await FastForward(new CombatReplay { events = tape }, RunManager.Instance.DebugOnlyGetState(), stop, at, gap);
         } catch (Exception e) { GD.PushError(e.ToString()); Log("roll failed: " + e); LibraryScreen.PracticeError(Loc.L("記録の通りに進められませんでした。「再挑戦…」から始め直せます。", "Could not follow the recording. Use Retry to start again.") + "\n" + e.Message); try { Quiet.SetMute(false); await NGame.Instance.Transition.FadeIn(0.2f); } catch { } }
-        finally { live = true; try { RunManager.Instance.ChecksumTracker.ChecksumGenerated -= CountTurn; } catch { } try { if (ReferenceEquals(Written(), writing)) { played = Acts(((CombatReplay)writing).events); picked = Picks(((CombatReplay)writing).events).Count; } } catch { } rolling = false; }
+        finally { live = true; try { RunManager.Instance.ChecksumTracker.ChecksumGenerated -= CountTurn; } catch { } rolling = false; }
     }
     /// 開いている「手札から選ぶ」の画面で、記録と同じカードを1枚ずつ選んで、決定する。できたら true
     static async Task<bool> Answer(Func<double> gap)
@@ -258,7 +358,7 @@ public static class Practice
             Log("seek: turn " + turn + " / tape " + Acts(tape) + " actions");
             await Rebuild(turn, false);
         } catch (Exception e) {
-            GD.PushError(e.ToString()); Log("seek failed: " + e);
+            GD.PushError(e.ToString()); Log("seek failed: " + e); broken = true;
             LibraryScreen.PracticeError(Loc.L("ターンを移れませんでした。「再挑戦…」から始め直せます。", "Could not move to that turn. Use Retry to start again.") + "\n" + e.Message);
             try { await NGame.Instance.Transition.FadeIn(0.2f); } catch { }
         } finally { seeking = false; Quiet.SetMute(false); }
@@ -307,7 +407,7 @@ public static class Practice
                 live = true;
                 if (!CombatManager.Instance.IsInProgress) throw new InvalidDataException(Loc.L("指定のターンに届く前に戦闘が終わりました。ターン数を減らしてください。", "The fight ended before reaching that turn. Choose an earlier turn."));
             }
-            writing = Written(); played = Acts((writing as CombatReplay)?.events); picked = Picks((writing as CombatReplay)?.events).Count;
+            writing = Written();
     }
 
     // 12/27: 練習用の一時セーブは空なので、断章・図鑑(カード・レリック・ポーション・敵)が全部0になっていた。ゲームの開発用コマンド unlock all で全部解放にする。
@@ -466,7 +566,7 @@ internal static class Quiet
     {
         try {
             string name = Path.GetFileNameWithoutExtension(OS.GetExecutablePath());
-            bool other = Process.GetProcessesByName(name).Length > 1;   // 自分以外のゲーム(=練習の窓)が動いている
+            bool other = Process.GetProcessesByName(name).Count(x => x.Id != Practice.Hidden) > 1;   // 自分以外のゲーム(=練習の窓)が動いている
             if (other) { SetMute(true); muted = true; }   // 毎秒かけ直す(ゲーム側が音を戻しても、また消す)
             else if (muted) { SetMute(false); muted = false; }
         } catch { }

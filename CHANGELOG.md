@@ -1,5 +1,15 @@
 # Changelog / 変更の記録
 
+## 1.2.0 (2027-01-02)
+- Retry (same order or shuffled) now starts again in the same window. It no longer closes and reopens the game.
+- 練習の「再挑戦」（同じ並び・シャッフル）が、窓を閉じずにその場で始まるようになりました。
+- The window after a fight has separate buttons for "Retry (same order)" and "Retry (shuffled)".
+- 戦闘が終わった後の窓で、「同じ並びで再挑戦」と「シャッフルして再挑戦」を分けました。
+- Your original recording is always kept: playing something else, or letting the AI play, no longer replaces it in "Watch replay".
+- 元の記録がいつでも残るようにしました。違う手を打ったりAIに打たせたりしても、「記録の観戦」の中身は変わりません。
+- With [ReviewSpire](https://github.com/kagekage4113-lab/ReviewSpire) 1.4.0 or later: compare your recording with the AI turn by turn.
+- [ReviewSpire](https://github.com/kagekage4113-lab/ReviewSpire) 1.4.0 以降と一緒に入れると、自分の記録とAIをターンごとに比べられます。
+
 ## 1.1.0 (2027-01-02)
 - New, together with [ReviewSpire](https://github.com/kagekage4113-lab/ReviewSpire) 1.3.0 or later: in the practice window you can watch your recorded moves play back, watch the AI play, and go to another turn without opening a new window.
 - [ReviewSpire](https://github.com/kagekage4113-lab/ReviewSpire) 1.3.0 以降と一緒に入れると、練習の窓で、記録した手を流して見る・AIが打つのを見る・ほかのターンへ移る、ができるようになりました。

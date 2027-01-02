@@ -42,7 +42,7 @@ internal static class LogView
         string seg = null; var m = Regex.Match(entry, "_(FRONT|MIDDLE|BACK)$");
         if (m.Success) { seg = m.Groups[1].Value == "FRONT" ? Loc.L("前","Front") : m.Groups[1].Value == "MIDDLE" ? Loc.L("中","Mid") : Loc.L("後","Back"); entry = entry.Substring(0, m.Index); }
         if (modelTypes.TryGetValue(cat, out var tn)) {
-            foreach (var e in new[] { entry, Regex.Replace(entry, "_POWER$", "") }) {
+            foreach (var e in new[] { entry, id.Substring(dot + 1), Regex.Replace(entry, "_POWER$", "") }) {
                 try {
                     var type = AccessTools.TypeByName(tn); if (type == null) break;
                     var model = typeof(ModelDb).GetMethods().First(mi => mi.Name == "GetById" && mi.IsGenericMethodDefinition && mi.GetParameters().Length == 1).MakeGenericMethod(type).Invoke(null, new object[] { new ModelId(cat, e) });

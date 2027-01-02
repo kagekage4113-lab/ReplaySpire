@@ -600,14 +600,17 @@ internal static class LibraryScreen
         Fit();
     }
 
+    static Label modeLabel;
+    internal static void Mode(bool shuffle, int turn) { if (modeLabel != null && GodotObject.IsInstanceValid(modeLabel)) modeLabel.Text = (shuffle ? Loc.L("練習・シャッフル", "Practice - shuffled") : Loc.L("練習・同じ並び", "Practice - same order")) + (turn > 1 ? (Loc.Ja ? $"・{turn}ターン目から" : $" - from turn {turn}") : ""); }
     internal static void PracticeBar(bool shuffle, int turn = 1)
     {
         var tree = (SceneTree)Engine.GetMainLoop();
         var layer = new CanvasLayer { Layer = 110 };
         tree.Root.AddChild(layer);
         var row = new HBoxContainer { Position = new Vector2(12, 6) }; layer.AddChild(row);
-        row.AddChild(new Label { Text = (shuffle ? Loc.L("練習・シャッフル", "Practice - shuffled") : Loc.L("練習・同じ並び", "Practice - same order")) + (turn > 1 ? (Loc.Ja ? $"・{turn}ターン目から" : $" - from turn {turn}") : "") });
+        modeLabel = new Label(); row.AddChild(modeLabel); Mode(shuffle, turn);
         void Go(bool sh, int t) {
+            if (Practice.Retry(sh, t)) return;      // 窓は開いたまま。できない時だけ、開き直す
             try { Practice.Launch(Practice.Selected, sh, t); tree.Quit(); } catch (Exception e) { PracticeError(e.Message); }
         }
         row.AddChild(RetryMenu(Go));
@@ -643,10 +646,13 @@ internal static class LibraryScreen
         var w = new Window { Title = Loc.L("戦闘終了", "Combat finished"), Size = new Vector2I(640, 120), Transient = true, Exclusive = false, Theme = UiTheme() };
         tree.Root.AddChild(w); finishedWindow = w; var row = new HBoxContainer(); w.AddChild(row);
         row.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        void Go(bool sh, int t) { try { Practice.Launch(Practice.Selected, sh, t); tree.Quit(); } catch (Exception e) { PracticeError(e.Message); } }
+        void Go(bool sh, int t) { if (Practice.Retry(sh, t)) return; try { Practice.Launch(Practice.Selected, sh, t); tree.Quit(); } catch (Exception e) { PracticeError(e.Message); } }
         row.AddChild(Button(Loc.L("続きを遊ぶ", "Keep playing"), () => w.Hide()));
-        row.AddChild(RetryMenu(Go));
-        row.AddChild(Button(Loc.L("終了", "Quit"), () => tree.Quit())); w.CloseRequested += () => w.Hide(); w.PopupCentered();
+        int cur = Practice.StartTurn;
+        if (cur > 1) row.AddChild(Button(Loc.Ja ? $"{cur}ターン目から再挑戦" : $"Retry from turn {cur}", () => Go(false, cur)));
+        row.AddChild(Button(Loc.L("同じ並びで再挑戦", "Retry (same order)"), () => Go(false, 1)));
+        row.AddChild(Button(Loc.L("シャッフルして再挑戦", "Retry (shuffled)"), () => Go(true, 1)));
+        row.AddChild(Button(Loc.L("終了", "Quit"), () => tree.Quit())); w.CloseRequested += () => w.Hide(); w.Size = new Vector2I(Math.Max(640, (int)row.GetCombinedMinimumSize().X + 40), 120); w.PopupCentered();
     }
     internal static void PracticeError(string message)
     {
