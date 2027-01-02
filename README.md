@@ -20,14 +20,16 @@
 
 ## Works with ReviewSpire
 
-[ReviewSpire](https://github.com/kagekage4113-lab/ReviewSpire) reviews each finished run with an AI. With both installed, you can jump from a reviewed turn straight into practice. Its `AllInOne` download already contains this mod, so do not install both copies.
+[ReviewSpire](https://github.com/kagekage4113-lab/ReviewSpire) reviews each finished run with an AI. With both installed, you can jump from a reviewed turn straight into practice. With ReviewSpire 1.3.0 or later you can also **watch the AI play the fight, or play back your own recorded moves**, and move between turns inside the practice window. Its `AllInOne` download already contains this mod, so do not install both copies.
+
+ReplaySpire also works on its own. ReviewSpire is not required.
 
 ## Install
 
 **Steam Workshop (easiest):** subscribe to *Spire Replay* (link: see the Releases page / the Workshop page once approved).
 
 **Manual (from this repository):**
-1. Download `ReplaySpire-v1.0.5.zip` from the [Releases](../../releases) page and check its SHA256 (shown in the release notes).
+1. Download `ReplaySpire-v1.1.0.zip` from the [Releases](../../releases) page and check its SHA256 (shown in the release notes).
 2. Unzip it. You get a folder named `SpireReplay`.
 3. Put that whole folder into the `mods` folder next to the game executable, for example
    `C:\Program Files (x86)\Steam\steamapps\common\Slay the Spire 2\mods\SpireReplay`
@@ -89,13 +91,15 @@ MIT, see [LICENSE](LICENSE).
 
 ### ReviewSpire（ふり返りMOD）と一緒に使う
 
-[ReviewSpire](https://github.com/kagekage4113-lab/ReviewSpire) は、終わったランをAIでふり返るMODです。両方入れると、ふり返りで見ているターンから、そのまま練習を始められます。ReviewSpire のオールインワン版には、このMODがもう入っています（2重に入れないでください）。
+[ReviewSpire](https://github.com/kagekage4113-lab/ReviewSpire) は、終わったランをAIでふり返るMODです。両方入れると、ふり返りで見ているターンから、そのまま練習を始められます。ReviewSpire 1.3.0 以降なら、練習の窓で、**AIがその戦闘を打つ所や、自分の打った手を流して見る**ことも、ターンを行き来することもできます。ReviewSpire のオールインワン版には、このMODがもう入っています（2重に入れないでください）。
+
+このMODだけでも、今まで通り使えます（ReviewSpire は無くても動きます）。
 
 ### インストール
 **Steam ワークショップ（いちばん簡単）：** 承認後、ワークショップで購読するだけです。
 
 **手動（このリポジトリから）：**
-1. [Releases](../../releases) から `ReplaySpire-v1.0.5.zip` をダウンロードし、リリースの説明にある SHA256 と一致するか確認します。
+1. [Releases](../../releases) から `ReplaySpire-v1.1.0.zip` をダウンロードし、リリースの説明にある SHA256 と一致するか確認します。
 2. 解凍すると `SpireReplay` フォルダができます。
 3. そのフォルダごと、ゲームの実行ファイルと同じ場所の `mods` フォルダに入れます。例：
    `C:\Program Files (x86)\Steam\steamapps\common\Slay the Spire 2\mods\SpireReplay`（`mods` が無ければ作ります）。

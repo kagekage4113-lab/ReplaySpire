@@ -259,6 +259,14 @@ internal static class LibraryScreen
     }
 
     // ①ランを選ぶ → ②HPグラフ/マップから階を選ぶ → ③ターンと始め方を選ぶ(ビューアと同じ流れ)
+    // ReviewSpire(Sts2CoachReview)の、ふり返りの画面を開く入口。入っていなければ null
+    static Action Review()
+    {
+        try {
+            var m = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == "Sts2CoachReview")?.GetType("CoachTest.Viewer")?.GetMethod("Reopen", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+            return m == null ? null : () => { try { m.Invoke(null, null); } catch (Exception e) { GD.PushWarning("review: " + e.Message); } };
+        } catch { return null; }
+    }
     static void Open(Node menu)
     {
         var window = new Window { Title = Loc.L("リプレイビューア", "Replay Viewer"), Size = (Vector2I)menu.GetViewport().GetVisibleRect().Size, Borderless = true, Exclusive = false, Transient = true, Theme = UiTheme() };
@@ -276,6 +284,7 @@ internal static class LibraryScreen
         var top = new HBoxContainer { CustomMinimumSize = new Vector2(0, 44) }; box.AddChild(top);
         var head = new Label { Text = Loc.L("リプレイビューア", "Replay Viewer"), VerticalAlignment = VerticalAlignment.Center, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         head.AddThemeFontSizeOverride("font_size", 20); top.AddChild(head);
+        if (Review() is { } review) top.AddChild(Button(Loc.L("レビュービューア", "Run Review"), () => { window.QueueFree(); review(); }));      // ReviewSpire も入っている時だけ
         top.AddChild(Button(Loc.L("×　閉じる", "×  Close"), window.QueueFree));
         var cols = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill }; box.AddChild(cols);
         var runs = new ItemList { CustomMinimumSize = new Vector2(300, 0), SizeFlagsVertical = Control.SizeFlags.ExpandFill };
@@ -623,6 +632,8 @@ internal static class LibraryScreen
         return mb;
     }
     static bool finished;
+    static Window finishedWindow;
+    internal static void HideFinished() { finished = false; if (finishedWindow != null && GodotObject.IsInstanceValid(finishedWindow)) finishedWindow.QueueFree(); finishedWindow = null; }
     internal static void Finished()
     {
         if (finished) return;
@@ -630,7 +641,7 @@ internal static class LibraryScreen
         var tree = (SceneTree)Engine.GetMainLoop();
         // 12/4: 閉じるだけで続き(報酬→マップ→次の部屋)を遊べるように、画面を塞がない小窓にする
         var w = new Window { Title = Loc.L("戦闘終了", "Combat finished"), Size = new Vector2I(640, 120), Transient = true, Exclusive = false, Theme = UiTheme() };
-        tree.Root.AddChild(w); var row = new HBoxContainer(); w.AddChild(row);
+        tree.Root.AddChild(w); finishedWindow = w; var row = new HBoxContainer(); w.AddChild(row);
         row.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         void Go(bool sh, int t) { try { Practice.Launch(Practice.Selected, sh, t); tree.Quit(); } catch (Exception e) { PracticeError(e.Message); } }
         row.AddChild(Button(Loc.L("続きを遊ぶ", "Keep playing"), () => w.Hide()));
